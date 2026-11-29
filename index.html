@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blake's Cubing Tools</title>
-<meta name="description" content="Fan-made speedcubing tools built from the WCA results export: PR streak rankings, an ideal average calculator, and Sum of Ranks / Kinch rankings.">
-<meta property="og:title" content="Blake's Cubing Tools">
-<meta property="og:description" content="PR streak rankings, an ideal average calculator, and Sum of Ranks / Kinch rankings, rebuilt daily from the WCA export.">
+<title>Blake's Sites</title>
+<meta name="description" content="Blake Byl's sites: speedcubing tools built from the WCA results export, and an anime schedule and tracker.">
+<meta property="og:title" content="Blake's Sites">
+<meta property="og:description" content="Speedcubing tools from the WCA results export, plus an anime schedule and anime tracker.">
 <meta property="og:url" content="https://eonicmystic.github.io/">
 <meta name="twitter:card" content="summary">
 <style>
@@ -39,14 +39,22 @@
   .about p:last-child { margin-bottom: 0; }
   .btn { display: inline-block; border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; text-decoration: none; font-weight: 600; font-size: .92rem; background: var(--bg); color: var(--text); }
   .btn:hover { border-color: var(--accent); }
-  .section { margin: 26px 0 12px; font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .section { margin: 28px 0 4px; font-size: 1.2rem; letter-spacing: -.01em; }
+  .section-sub { color: var(--muted); font-size: .9rem; margin: 0 0 12px; }
+  .jump { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 4px; }
+  .jump a { font-size: .85rem; font-weight: 600; text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; background: var(--card); }
+  .jump a:hover { border-color: var(--accent); }
   footer { color: var(--muted); font-size: .8rem; margin-top: 18px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Blake's Cubing Tools</h1>
-  <p class="sub">Free speedcubing tools built from the official WCA results export. Everything rebuilds automatically every day.</p>
+  <h1>Blake's Sites</h1>
+  <p class="sub">Things I've built for speedcubing and anime. They're free to use and update themselves automatically.</p>
+  <nav class="jump" aria-label="Sections"><a href="#cubing">Cubing</a><a href="#anime">Anime</a><a href="#about">About</a></nav>
+
+  <h2 class="section" id="cubing">Cubing</h2>
+  <p class="section-sub">Built from the official WCA results export and rebuilt every day.</p>
 
   <a class="tile" href="https://eonicmystic.github.io/pr-streaks/">
     <h2>PR Streak Rankings <span>→</span></h2>
@@ -72,22 +80,29 @@
     <div class="tags"><i>Year in review</i><i>Shareable</i><i>Any WCA ID</i></div>
   </a>
 
-  <h2 class="section">Other projects</h2>
+  <h2 class="section" id="anime">Anime</h2>
+  <p class="section-sub">US streaming schedules and a list to track what you watch, built on AniList, MyAnimeList and AnimeSchedule.net data.</p>
 
   <a class="tile" href="https://eonicmystic.github.io/anime-schedule/">
     <h2>Anime Schedule <span>→</span></h2>
-    <p>This season's anime by premiere date and weekly time slot in Central Time, with where each one streams in the US. Updated daily.</p>
-    <div class="tags"><i>Premieres</i><i>Weekly schedule</i><i>Streaming services</i><i>Updated daily</i></div>
+    <p>Last season, this season and next, by premiere date and weekly US release time in CST, with where each show streams, episode counts and English dub status. Older seasons back to 1963 are in the archive.</p>
+    <div class="tags"><i>Weekly schedule</i><i>Streaming services</i><i>Dubs</i><i>Archive</i><i>Updated daily</i></div>
   </a>
 
-  <div class="about">
+  <a class="tile" href="https://eonicmystic.github.io/anime-tracker/">
+    <h2>Anime Tracker <span>→</span></h2>
+    <p>Log what you're watching, want to watch, finished, paused or dropped, with episode progress, scores and stats. Syncs with AniList and connects to the anime schedule.</p>
+    <div class="tags"><i>Watching</i><i>Watchlist</i><i>Progress</i><i>AniList sync</i></div>
+  </a>
+
+  <div class="about" id="about">
     <h3>About</h3>
-    <p>I'm Blake Byl, a speedcuber from New Richmond, Wisconsin.</p>
+    <p>I'm Blake Byl, a speedcuber and anime fan from New Richmond, Wisconsin.</p>
     <p><a class="btn" href="https://www.worldcubeassociation.org/persons/2017BYLB01" target="_blank" rel="noopener">My WCA profile (2017BYLB01)</a></p>
-    <p><b>All of this is vibe coded.</b> I built these sites by describing what I wanted to an AI (Claude) and iterating on the results, not by writing the code by hand. I check that they work, but mistakes can slip through. If something looks wrong, trust the official WCA results.</p>
-    <p>These are unofficial, fan-made tools and are not affiliated with the World Cube Association. Data comes from the <a href="https://www.worldcubeassociation.org/export/results" target="_blank" rel="noopener">official WCA results export</a>.</p>
+    <p><b>All of this is vibe coded.</b> I built these sites by describing what I wanted to an AI (Claude) and iterating on the results, not by writing the code by hand. I check that they work, but mistakes can slip through. If something looks wrong, trust the original source: the official WCA results for cubing, or the streaming service for anime.</p>
+    <p>These are unofficial, fan-made sites. The cubing tools aren't affiliated with the World Cube Association; their data comes from the <a href="https://www.worldcubeassociation.org/export/results" target="_blank" rel="noopener">official WCA results export</a>. The anime sites aren't affiliated with AniList, MyAnimeList, AnimeSchedule.net or any streaming service.</p>
   </div>
-  <footer>Rebuilt daily from the WCA export.</footer>
+  <footer>Cubing tools rebuild daily from the WCA export. The anime schedule updates daily.</footer>
 </main>
 </body>
 </html>
