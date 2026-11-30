@@ -9,6 +9,14 @@
 <meta property="og:description" content="Speedcubing tools from the WCA results export, plus an anime schedule and anime tracker.">
 <meta property="og:url" content="https://eonicmystic.github.io/">
 <meta name="twitter:card" content="summary">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Blake's Sites">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0f14" media="(prefers-color-scheme: dark)">
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {}));</script>
 <style>
   :root {
     --bg: #f5f7fa; --card: #ffffff; --text: #12161c; --muted: #5b6573; --line: #e2e6ec;
@@ -51,7 +59,7 @@
 <main>
   <h1>Blake's Sites</h1>
   <p class="sub">Things I've built for speedcubing and anime. They're free to use and update themselves automatically.</p>
-  <nav class="jump" aria-label="Sections"><a href="#cubing">Cubing</a><a href="#anime">Anime</a><a href="#about">About</a></nav>
+  <nav class="jump" aria-label="Sections"><a href="#cubing">Cubing</a><a href="#anime">Anime</a><a href="#about">About</a><a href="#app">Get the app</a></nav>
 
   <h2 class="section" id="cubing">Cubing</h2>
   <p class="section-sub">Built from the official WCA results export and rebuilt every day.</p>
@@ -102,7 +110,19 @@
     <p><b>All of this is vibe coded.</b> I built these sites by describing what I wanted to an AI (Claude) and iterating on the results, not by writing the code by hand. I check that they work, but mistakes can slip through. If something looks wrong, trust the original source: the official WCA results for cubing, or the streaming service for anime.</p>
     <p>These are unofficial, fan-made sites. The cubing tools aren't affiliated with the World Cube Association; their data comes from the <a href="https://www.worldcubeassociation.org/export/results" target="_blank" rel="noopener">official WCA results export</a>. The anime sites aren't affiliated with AniList, MyAnimeList, AnimeSchedule.net or any streaming service.</p>
   </div>
+  <div class="about" id="app">
+    <h3>Use it as an app</h3>
+    <p>Add Blake's Sites to your home screen and it opens full screen like an app, with every site inside it. Pages you've opened before also work offline.</p>
+    <p><b>iPhone or iPad:</b> open this page in Safari, tap Share, then <b>Add to Home Screen</b>.<br><b>Android or a computer:</b> use Chrome's <b>Install app</b> option in the menu or address bar.<span id="installWrap" hidden> Or <button class="btn" id="installBtn" type="button">Install app</button></span></p>
+  </div>
   <footer>Cubing tools rebuild daily from the WCA export. The anime schedule updates daily.</footer>
 </main>
+<script>
+// Chrome and Edge: offer a one-tap install button when the browser allows it.
+let installEvt = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; document.getElementById("installWrap").hidden = false; });
+document.getElementById("installBtn").onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; document.getElementById("installWrap").hidden = true; };
+addEventListener("appinstalled", () => { document.getElementById("installWrap").hidden = true; });
+</script>
 </body>
 </html>
