@@ -4,8 +4,13 @@
 // Strategy: network first, so you always get the latest version when you're online, with the last
 // copy saved on this device used when you're offline or the network takes too long.
 // Only this site's own files are saved; AniList, the dub list and other sites are never touched.
+//
+// Update check: the worker remembers which version (ETag) of each page it gave each open tab or app window. When the
+// page asks (on opening, coming back to it, and every half hour), it checks the site for a newer version and, if there
+// is one, saves it and tells the page, which shows a "New version available" bar.
 
 const CACHE = "blakes-sites-v1";
+const SERVED = "blakes-sites-served";  // which page version each open window was given
 const TIMEOUT = 4000;            // ms to wait for the network before using a saved copy
 const MAX_BYTES = 15 * 1024 * 1024;  // don't save anything bigger than this
 
@@ -16,7 +21,7 @@ self.addEventListener("install", event => {
 
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (k !== CACHE && k !== SERVED) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -31,15 +36,20 @@ async function save(req, res) {
 async function networkFirst(event) {
   const req = event.request;
   const cached = caches.match(req);
-  const network = fetch(req);
+  // Pages: always check with the site (cache: "no-cache"), so a new upload shows up right away instead of after
+  // GitHub's 10-minute browser cache runs out. A redirect (like /anime-schedule to /anime-schedule/) is passed on.
+  const network = req.mode === "navigate"
+    ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then(r => r.redirected ? Response.redirect(r.url, 302) : r)
+    : fetch(req);
   // Keep the worker alive until the fresh copy is saved, even if a saved copy was shown first.
   event.waitUntil(network.then(res => save(req, res.clone())).catch(() => {}));
   // Use the network unless it fails or is slow and a saved copy exists.
   const timer = new Promise(resolve => setTimeout(resolve, TIMEOUT));
   try {
     const first = await Promise.race([network, timer.then(() => cached)]);
-    if (first) return first;
-    return await network;
+    const res = first || await network;
+    if (req.mode === "navigate") event.waitUntil(remember(event.resultingClientId, req.url, res));
+    return res;
   } catch (e) {
     const hit = await cached;
     if (hit) return hit;
@@ -47,6 +57,28 @@ async function networkFirst(event) {
     throw e;
   }
 }
+
+const versionOf = res => res && (res.headers.get("etag") || res.headers.get("last-modified"));
+async function remember(clientId, url, res) {
+  const tag = versionOf(res); if (!clientId || !tag) return;
+  try { const c = await caches.open(SERVED); await c.put(new Request("/__served/" + clientId), new Response(JSON.stringify({ tag, url }))); } catch (e) {}
+}
+self.addEventListener("message", event => {
+  if (!event.data || event.data.type !== "check" || !event.source) return;
+  const client = event.source;
+  event.waitUntil((async () => {
+    const c = await caches.open(SERVED), hit = await c.match("/__served/" + client.id);
+    if (hit) {
+      const { tag, url } = await hit.json();
+      let res = null; try { res = await fetch(url, { cache: "no-store" }); } catch (e) {}
+      const now = res && res.ok ? versionOf(res) : null;
+      if (now && now !== tag) { await save(new Request(url), res.clone()); client.postMessage({ type: "update-available" }); }
+    }
+    // Forget windows that have closed.
+    const live = new Set((await self.clients.matchAll({ includeUncontrolled: true })).map(x => x.id));
+    for (const k of await c.keys()) if (!live.has(k.url.split("/__served/")[1])) await c.delete(k);
+  })());
+});
 
 function offlinePage() {
   return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
