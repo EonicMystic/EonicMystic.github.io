@@ -1,0 +1,50 @@
+name: Firebase sign-in helper
+
+# Copies Firebase's sign-in helper pages into this site (/__/auth/), so "Continue with Google" runs on
+# eonicmystic.github.io itself. iPhone Safari keeps other sites' storage separate, which breaks Google sign-in
+# when the helper lives on blakes-sites-c8b52.firebaseapp.com instead.
+# - Run it once by hand from the Actions tab.
+# - Monthly (2nd of the month, about 3:17 AM CST) it re-copies them, in case Firebase updates the helper.
+# The files are Firebase's public sign-in pages; nothing secret is copied.
+on:
+  schedule:
+    - cron: "17 9 2 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy the helper files
+        run: |
+          set -e
+          SRC="https://blakes-sites-c8b52.firebaseapp.com"
+          mkdir -p __/auth __/firebase
+          # GitHub Pages serves handler.html at /__/auth/handler (no extension), which is where Firebase looks.
+          curl -fsSL "$SRC/__/auth/handler"        -o __/auth/handler.html
+          curl -fsSL "$SRC/__/auth/handler.js"     -o __/auth/handler.js
+          curl -fsSL "$SRC/__/auth/experiments.js" -o __/auth/experiments.js
+          curl -fsSL "$SRC/__/auth/iframe"         -o __/auth/iframe.html
+          curl -fsSL "$SRC/__/auth/iframe.js"      -o __/auth/iframe.js
+          curl -fsSL "$SRC/__/firebase/init.json"  -o __/firebase/init.json
+          # Folders starting with "_" are skipped by GitHub Pages unless this file exists.
+          touch .nojekyll
+          ls -la __/auth __/firebase
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add __ .nojekyll
+          if git diff --cached --quiet; then
+            echo "Helper files already up to date."
+          else
+            git commit -m "Update Firebase sign-in helper"
+            git push
+          fi
