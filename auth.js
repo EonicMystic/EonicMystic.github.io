@@ -14,7 +14,9 @@
   "use strict";
   const CONFIG = {
     apiKey: "AIzaSyCZtVkzkmMpsYCF4RINEW5dfl_Lvdh8XMY",
-    authDomain: "blakes-sites-c8b52.firebaseapp.com",
+    // Google sign-in runs through this site's own copy of Firebase's sign-in helper (/__/auth/, kept up to date by
+    // the "Firebase sign-in helper" workflow), so iPhone Safari doesn't lose track of it partway through.
+    authDomain: "eonicmystic.github.io",
     projectId: "blakes-sites-c8b52",
     storageBucket: "blakes-sites-c8b52.firebasestorage.app",
     messagingSenderId: "988733130680",
@@ -74,6 +76,9 @@
       const app = A.initializeApp(CONFIG), auth = U.getAuth(app), db = F.getFirestore(app);
       fb = { A, U, F, app, auth, db };
       U.onAuthStateChanged(auth, u => onUser(u));
+      // Coming back from Google sign-in by redirect (the Home Screen app): finish it, or show what went wrong.
+      let back = false; try { back = sessionStorage.getItem("sync:google") === "1"; sessionStorage.removeItem("sync:google"); } catch (e) {}
+      if (back) U.getRedirectResult(auth).then(r => { if (r && r.user) justIn = true; }).catch(e => { openPanel(); setTimeout(() => { const el = panel && panel.querySelector(".err"); if (el) { el.textContent = errText(e); el.hidden = false; } }, 400); });
       return fb;
     });
     return booting;
@@ -271,7 +276,8 @@
     else { btn.style.cssText = "position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:50"; document.body.appendChild(btn); }
     paint();
     // Signed in before in this browser: start syncing right away. Otherwise the account code only loads when you tap Sign in.
-    if (get(UID + ":last") || location.hash === "#account") boot().catch(() => paint());
+    let back = false; try { back = sessionStorage.getItem("sync:google") === "1"; } catch (e) {}
+    if (get(UID + ":last") || back || location.hash === "#account") boot().catch(() => paint());
     if (location.hash === "#account") openPanel();
   }
   function paint(s) {
@@ -347,7 +353,16 @@
     panel.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => showSignIn(b.dataset.mode));
     panel.querySelector("[data-g]").onclick = async () => {
       say(); busy(true);
-      try { justIn = true; await fb.U.signInWithPopup(fb.auth, new fb.U.GoogleAuthProvider()); doneIn(); }
+      // The Home Screen app can't keep a pop-up window linked to the page, so it signs in by going to Google and back.
+      const standalone = navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+      const viaRedirect = async () => { try { sessionStorage.setItem("sync:google", "1"); } catch (e) {} await fb.U.signInWithRedirect(fb.auth, new fb.U.GoogleAuthProvider()); };
+      try {
+        justIn = true;
+        if (standalone) { await viaRedirect(); return; }
+        try { await fb.U.signInWithPopup(fb.auth, new fb.U.GoogleAuthProvider()); }
+        catch (e) { if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) { await viaRedirect(); return; } throw e; }
+        doneIn();
+      }
       catch (e) { justIn = false; say(err, errText(e)); } finally { busy(false); }
     };
     const reset = panel.querySelector("[data-reset]");
