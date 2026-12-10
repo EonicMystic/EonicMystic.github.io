@@ -94,3 +94,25 @@ self.addEventListener("fetch", event => {
   if (url.origin !== self.location.origin) return;  // AniList, MAL-Dubs, fonts, covers: straight to the network
   event.respondWith(networkFirst(event));
 });
+
+// Episode notifications (turned on from the account box on any page). The schedule's notify workflow sends each one
+// through Firebase Cloud Messaging as data: { title, body, url, tag }.
+self.addEventListener("push", event => {
+  let j = {}; try { j = event.data ? event.data.json() : {}; } catch (e) { j = { data: { body: event.data && event.data.text() } }; }
+  const d = Object.assign({}, j.notification || {}, j.data || {});
+  const title = d.title || "Blake's Sites";
+  event.waitUntil(self.registration.showNotification(title, {
+    body: d.body || "", tag: d.tag || undefined, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
+    data: { url: d.url || "/anime-schedule/" },
+  }));
+});
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || "/anime-schedule/", self.location.origin).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const w of wins) if (w.url.split("#")[0] === url.split("#")[0] && "focus" in w) return w.focus();
+    if (wins[0] && "navigate" in wins[0]) { try { await wins[0].navigate(url); return wins[0].focus(); } catch (e) {} }
+    return self.clients.openWindow(url);
+  })());
+});
