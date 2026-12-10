@@ -26,16 +26,26 @@ jobs:
           set -e
           SRC="https://blakes-sites-c8b52.firebaseapp.com"
           mkdir -p __/auth __/firebase
+          # get <path on Firebase> <file here> <required|optional>
           # GitHub Pages serves handler.html at /__/auth/handler (no extension), which is where Firebase looks.
-          curl -fsSL "$SRC/__/auth/handler"        -o __/auth/handler.html
-          curl -fsSL "$SRC/__/auth/handler.js"     -o __/auth/handler.js
-          curl -fsSL "$SRC/__/auth/experiments.js" -o __/auth/experiments.js
-          curl -fsSL "$SRC/__/auth/iframe"         -o __/auth/iframe.html
-          curl -fsSL "$SRC/__/auth/iframe.js"      -o __/auth/iframe.js
-          curl -fsSL "$SRC/__/firebase/init.json"  -o __/firebase/init.json
+          get() {
+            code=$(curl -sSL -w "%{http_code}" "$SRC/$1" -o "$2.tmp" || echo 000)
+            if [ "$code" = "200" ]; then mv "$2.tmp" "$2"; echo "ok    $1"
+            else rm -f "$2.tmp"; echo "$code  $1"
+              if [ "$3" = "required" ]; then echo "::error::Couldn't copy $1 (HTTP $code)"; exit 1; fi
+            fi
+          }
+          get __/auth/handler        __/auth/handler.html    required
+          get __/auth/handler.js     __/auth/handler.js      required
+          get __/auth/iframe         __/auth/iframe.html     required
+          get __/auth/iframe.js      __/auth/iframe.js       required
+          get __/auth/experiments.js __/auth/experiments.js  optional
+          # Only exists when Firebase Hosting is set up; the helper works without it.
+          get __/firebase/init.json  __/firebase/init.json   optional
+          rmdir __/firebase 2>/dev/null || true
           # Folders starting with "_" are skipped by GitHub Pages unless this file exists.
           touch .nojekyll
-          ls -la __/auth __/firebase
+          ls -la __/auth
 
       - name: Commit
         run: |
