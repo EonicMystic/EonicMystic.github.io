@@ -23,6 +23,8 @@
     appId: "1:988733130680:web:fa2b48ee63a4493ee5f14d",
   };
   const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
+  // Web Push key (public) from Firebase → Project settings → Cloud Messaging → Web Push certificates.
+  const VAPID = "BOfNU9MjcbDUSFo-cjb2gNkU7zCpoAmRlc0PC6c93eaZo14f1easgzbEyoF09UavX70-4KrAk8T8meKgS7yFHmg";
 
   let LS; try { LS = window.localStorage; LS.getItem("x"); } catch (e) { return; }
   const P = Storage.prototype, rawSet = P.setItem, rawRemove = P.removeItem, rawGet = P.getItem;
@@ -93,6 +95,7 @@
     try { await mergeAll(); } catch (e) { paint("Couldn't sync"); return; }
     ready = true; paint();
     listen();
+    pushRefresh();
     queueFlush(0);
   }
 
@@ -399,6 +402,7 @@
       <h2 id="bsa-h">Your account</h2>
       <p>Signed in as <b>${esc(user.email || "your Google account")}</b>. Everything you save on these sites syncs to every device you're signed in on.</p>
       <div class="ok" role="status">${status === "Couldn't sync" ? "Couldn't reach your account. Changes are kept here and sent when you're back online." : status ? esc(status) : `Synced · last update ${esc(when)}`}</div>
+      ${pushHtml()}
       <button class="b" type="button" data-sync>Sync now</button>
       <button class="b" type="button" data-out>Sign out</button>
       <p style="margin:12px 0 0;font-size:13px">Signing out keeps what's saved in this browser; it just stops syncing. Your AniList and MyAnimeList sign-ins are separate.</p>`;
@@ -407,10 +411,84 @@
       ev.target.disabled = true; paint("Syncing…");
       try { await mergeAll(); ready = true; paint(); } catch (e) { paint("Couldn't sync"); }
     };
+    const pb = panel.querySelector("[data-push]");
+    if (pb) pb.onclick = async () => {
+      pb.disabled = true; pushMsg = "";
+      try { if (pb.dataset.push === "on") await pushOn(); else await pushOff(); }
+      catch (e) { pushMsg = pushErr(e); }
+      if (panel.dataset.view === "me") showMe();
+    };
     panel.querySelector("[data-out]").onclick = async () => {
+      try { if (get(PUSH)) await pushOff(); } catch (e) {}
       try { await flush(); } catch (e) {}
       await fb.U.signOut(fb.auth); drop(UID + ":last"); closePanel();
     };
+  }
+
+  /* ---------- episode notifications ---------- */
+  // Turned on per device from the account box. The device's Firebase Cloud Messaging token is saved to
+  // users/{uid}/push/{id}; the schedule's notify workflow sends each new episode of the shows you follow to it.
+  // iPhone only allows this in the Home Screen app (iOS 16.4 or later).
+  const PUSH = "sync:push";  // this device's token (not synced: it belongs to this device)
+  let pushMsg = "";
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isStandalone = () => navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  const canPush = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const tokenId = t => { let a = 5381, b = 52711; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; } return "d" + (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+  function pushHtml() {
+    if (!VAPID) return "";
+    const on = !!get(PUSH) && canPush() && Notification.permission === "granted";
+    let body;
+    if (!canPush()) body = isIOS && !isStandalone()
+      ? `<p style="margin:0;font-size:14px">On iPhone, notifications only work in the Home Screen app: tap <b>Share → Add to Home Screen</b>, open Blake's Sites from your Home Screen, sign in there, and turn them on.</p>`
+      : `<p style="margin:0;font-size:14px">This browser can't show notifications from websites.</p>`;
+    else if (Notification.permission === "denied") body = `<p style="margin:0;font-size:14px">Notifications are blocked for this site. Allow them in your ${isIOS ? "iPhone Settings → Notifications → Blake's Sites" : "browser's site settings"}, then come back here.</p>`;
+    else body = `<p style="margin:0 0 4px;font-size:14px">${on ? "<b>On for this device.</b> " : ""}Get a notification when a new episode of a show you follow comes out on a US streaming service.</p>
+      <button class="b ${on ? "" : "pri"}" type="button" data-push="${on ? "off" : "on"}">${on ? "Turn off notifications" : "Turn on notifications"}</button>`;
+    return `<div style="border-top:1px solid var(--b-line);margin-top:14px;padding-top:12px"><h3 style="margin:0 0 6px;font-size:15px">Episode notifications</h3>${body}${pushMsg ? `<div class="err" role="alert">${esc(pushMsg)}</div>` : ""}</div>`;
+  }
+  async function messaging() {
+    const M = await import(SDK + "firebase-messaging.js");
+    if (M.isSupported && !(await M.isSupported())) throw Object.assign(new Error(), { code: "unsupported" });
+    const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    await navigator.serviceWorker.ready;
+    return { M, m: M.getMessaging(fb.app), reg };
+  }
+  async function pushOn() {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") throw Object.assign(new Error(), { code: perm === "denied" ? "denied" : "dismissed" });
+    const { M, m, reg } = await messaging();
+    const token = await M.getToken(m, { vapidKey: VAPID, serviceWorkerRegistration: reg });
+    if (!token) throw new Error("no token");
+    await savePush(token);
+    try { await reg.showNotification("Notifications are on", { body: "You'll get one when a new episode of a show you follow is out.", icon: "/icons/icon-192.png", tag: "push-on" }); } catch (e) {}
+  }
+  async function savePush(token) {
+    const F = fb.F, old = get(PUSH);
+    await F.setDoc(F.doc(fb.db, "users", user.uid, "push", tokenId(token)), { token, at: Date.now(), device: (isIOS ? "iPhone/iPad" : navigator.platform || "browser") + (isStandalone() ? " (Home Screen app)" : "") });
+    await F.setDoc(F.doc(fb.db, "users", user.uid), { push: true }, { merge: true });
+    if (old && old !== token) { try { await F.deleteDoc(F.doc(fb.db, "users", user.uid, "push", tokenId(old))); } catch (e) {} }
+    put(PUSH, token); put(PUSH + ":at", String(Date.now()));
+  }
+  async function pushOff() {
+    const token = get(PUSH);
+    try { const { M, m } = await messaging(); await M.deleteToken(m); } catch (e) {}
+    if (token && user) { try { await fb.F.deleteDoc(fb.F.doc(fb.db, "users", user.uid, "push", tokenId(token))); } catch (e) {} }
+    drop(PUSH); drop(PUSH + ":at");
+  }
+  // Tokens can change; once a day, re-check this device's token and update the account if it did.
+  async function pushRefresh() {
+    if (!VAPID || !get(PUSH) || !canPush() || Notification.permission !== "granted") return;
+    if (Date.now() - Number(get(PUSH + ":at") || 0) < 24 * 3600e3) return;
+    try { const { M, m, reg } = await messaging(); const t = await M.getToken(m, { vapidKey: VAPID, serviceWorkerRegistration: reg }); if (t) await savePush(t); } catch (e) {}
+  }
+  function pushErr(e) {
+    const c = e && e.code || "";
+    if (c === "denied") return "Notifications were blocked. Allow them in Settings, then try again.";
+    if (c === "dismissed") return "Notifications weren't allowed. Tap Turn on notifications again and choose Allow.";
+    if (c === "unsupported") return "This browser can't show notifications from websites.";
+    if (/permission-blocked|permission-default/.test(c)) return "Notifications weren't allowed. Tap Turn on notifications again and choose Allow.";
+    return "Couldn't turn on notifications. Check your connection and try again.";
   }
 
   // First sign-in in a browser that already has its own saved data that differs from the account's.
